@@ -55,7 +55,7 @@ export class Character {
     const w = weapons[name]; const mt = w.mat.clone(); patch(mt, 'char', this.u as any); mt.emissiveIntensity = 2.4; const m = new THREE.Mesh(w.geo, mt); m.castShadow = true; m.scale.setScalar(scale); if (name.startsWith('shield')) m.position.set(0, 0, 0.12); if (name.startsWith('focus')) m.position.set(0, 0.24, 0.05);
     m.frustumCulled = false; b.add(m); this.slots[slot] = m; return m;
   }
-  loop(name: string, speed = 1, fade = 0.18) { this.bs = speed; const c = clips[name]; if (!c || c === this.base) return; this.old = this.base; this.ot = this.bt; this.os = this.bs; this.base = c; this.bt = this.old.loop && c.loop ? (this.bt / this.old.dur) * c.dur : 0; this.fade = 0; this.fadeT = fade; }
+  loop(name: string, speed = 1, fade = 0.18) { const c = clips[name], os = this.bs; this.bs = speed; if (!c || c === this.base) return; this.old = this.base; this.ot = this.bt; this.os = os; this.base = c; this.bt = this.old.loop && c.loop ? (this.bt / this.old.dur) * c.dur : 0; this.fade = 0; this.fadeT = fade; }
   play(name: string, speed = 1, o: { hold?: boolean; fin?: number; fout?: number; from?: number } = {}) { const c = clips[name]; if (!c) return 0.5; this.act = c; this.at = o.from ?? 0; this.as = speed; this.hold = !!o.hold; this.aIn = o.fin ?? 0.08; this.aOut = o.fout ?? 0.2; this.ended = false; if (this.aw > 0.6) this.aw = 0.45; return (c.dur - this.at) / speed; }
   stop() { this.hold = false; this.act = null; this.aw = 0; }
   flash(r: number, g: number, b: number, a = 0.85) { this.u.uFlash.value.setRGB(r, g, b); this.u.uFlashA.value = a; }

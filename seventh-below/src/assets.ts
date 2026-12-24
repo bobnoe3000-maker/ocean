@@ -39,3 +39,5 @@ export function loadBody(name: string): Promise<Body> {
     return (bodyReady[name] = { scene: g.scene, leg: (g.parser.json.asset.extras?.leg as number) ?? 0.9 });
   }));
 }
+/** free a guardian's textures once its level is behind you */
+export function releaseBody(name: string) { const b = bodyReady[name]; if (!b) return; delete bodyReady[name]; delete bodies[name]; b.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.dispose(); const mt = m.material as THREE.MeshStandardMaterial; for (const t of [mt.map, mt.normalMap, mt.roughnessMap, mt.emissiveMap]) t?.dispose(); mt.dispose(); }); }

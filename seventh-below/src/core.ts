@@ -56,6 +56,7 @@ diffuseColor.rgb*=uTint;`)
         .replace('#include <opaque_fragment>', `
 vec3 vd=normalize(vViewPosition); float fr=pow(1.-saturate(dot(normal,vd)),2.6);
 vec3 upv=(viewMatrix*vec4(0.,1.,0.,0.)).xyz; float upf=.30+.70*saturate(dot(normal,upv)*.7+.4);
+outgoingLight+=diffuseColor.rgb*vec3(.46,.42,.39)*(.30+.70*saturate(dot(normal,vd)));
 outgoingLight+=uRimC*fr*upf*uRimK+uAura*(fr*1.6+.05);
 outgoingLight=mix(outgoingLight,uFlash,uFlashA*(.55+.45*fr));
 if(uDis>0.) outgoingLight+=uDisC*smoothstep(.16,.0,nD-uDis*1.05)*5.;
@@ -100,7 +101,7 @@ c+=texture2D(t,vUv+px).rgb+texture2D(t,vUv-px).rgb+texture2D(t,vUv+vec2(px.x,-px
   u = { t: { value: null as any }, b: { value: null as any }, bloom: { value: 0.55 }, expo: { value: 1.1 }, vig: { value: 0.5 }, hurt: { value: 0 }, time: G.uTime, lift: { value: new THREE.Color(0, 0, 0) }, gain: { value: new THREE.Color(1, 1, 1) }, asp: { value: 1 }, shock: { value: new THREE.Vector4(0, 0, 0, 0) }, fade: { value: 1 }, ca: { value: 0 }, sat: { value: 1.08 } };
   comp = pass(/* glsl */`varying vec2 vUv; uniform sampler2D t,b; uniform float bloom,expo,vig,hurt,time,asp,fade,ca,sat; uniform vec3 lift,gain; uniform vec4 shock;
 vec3 tm(vec3 x){ x*=.72; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
-void main(){ vec2 uv=vUv; vec2 q=(uv-shock.xy)*vec2(asp,1.); float r=length(q); if(shock.w>0.) uv-=q/max(r,.001)/vec2(asp,1.)*exp(-pow((r-shock.z)*16.,2.))*shock.w;
+void main(){ vec2 uv=vUv; vec2 q=(uv-shock.xy)*vec2(asp,1.); float r=length(q); if(shock.w>0.) uv-=q/max(r,.001)/vec2(asp,1.)*exp(-pow((r-shock.z)*19.,2.))*shock.w*smoothstep(.02,.16,r);
 vec2 c=uv-.5; vec3 col; if(ca>.001){ col=vec3(texture2D(t,uv-c*ca).r,texture2D(t,uv).g,texture2D(t,uv+c*ca).b);} else col=texture2D(t,uv).rgb;
 col+=texture2D(b,uv).rgb*bloom; col*=expo;
 float v=dot(c*vec2(.9,1.),c); col*=1.-vig*smoothstep(.08,.62,v*1.9);
