@@ -58,12 +58,16 @@ export class World {
   chamberAt(p: Vec3) { let bi = 0, bd = 1e9; this.chambers.forEach((c, i) => { const d = Math.hypot(p.x - c.c.x, p.z - c.c.z); if (d < bd) { bd = d; bi = i; } }); return bi; }
   /** room for a body of radius r here? */
   private free(x: number, z: number, r: number) { if (this.walk(x, z) > -r * 0.62) return false; for (const c of this.chambers) if (Math.hypot(x - c.c.x, z - c.c.z) < c.r + 3) for (const k of c.col) if (Math.hypot(x - k.x, z - k.z) < k.r + r) return false; return true; }
+  /** can a body of radius r walk straight from a to b? */
+  clearLine(a: Vec3, b: Vec3, r = 0.42) { const X = b.x - a.x, Z = b.z - a.z, m = Math.ceil(Math.hypot(X, Z) / 0.25); for (let i = 1; i < m; i++) if (!this.free(a.x + (X * i) / m, a.z + (Z * i) / m, r)) return false; return true; }
   /** breadth-first search on a half-metre grid; returns where to head next, or null if there is no way */
-  route(from: Vec3, to: Vec3, r = 0.44, out = new V3()): Vec3 | null {
+  route(from: Vec3, to: Vec3, r = 0.44, ahead = 3, out = new V3()): Vec3 | null {
     const S = 0.5, pad = 9, x0 = Math.min(from.x, to.x) - pad, z0 = Math.min(from.z, to.z) - pad, W = Math.ceil((Math.abs(from.x - to.x) + pad * 2) / S), H = Math.ceil((Math.abs(from.z - to.z) + pad * 2) / S); const seen = new Int32Array(W * H).fill(-2); const cell = (p: Vec3) => { const i = Math.round((p.x - x0) / S), j = Math.round((p.z - z0) / S); let b = -1, bd = 99; for (let q = -3; q <= 3; q++) for (let k = -3; k <= 3; k++) { const a = i + k, c = j + q; if (a < 0 || c < 0 || a >= W || c >= H) continue; const d = Math.hypot(x0 + a * S - p.x, z0 + c * S - p.z); if (d < bd && this.free(x0 + a * S, z0 + c * S, r)) { bd = d; b = c * W + a; } } return b; };
     const s = cell(to), g = cell(from); if (s < 0 || g < 0) return null; const Q = new Int32Array(W * H); let h = 0, t = 0; Q[t++] = s; seen[s] = -1; const D = [1, -1, W, -W, W + 1, W - 1, -W + 1, -W - 1];
     while (h < t && seen[g] === -2) { const c = Q[h++], cx = c % W; for (const d of D) { const n = c + d; if (n < 0 || n >= W * H || Math.abs((n % W) - cx) > 1 || seen[n] !== -2) continue; seen[n] = this.free(x0 + (n % W) * S, z0 + Math.floor(n / W) * S, r) ? c : -3; if (seen[n] >= 0) Q[t++] = n; } }
-    if (seen[g] < -1) return null; let c = g; for (let i = 0; i < 3 && seen[c] >= 0; i++) c = seen[c]; return out.set(x0 + (c % W) * S, 0, z0 + Math.floor(c / W) * S);
+    if (seen[g] < -1) return null; const clear = (n: number) => { const X = x0 + (n % W) * S - from.x, Z = z0 + Math.floor(n / W) * S - from.z, m = Math.ceil(Math.hypot(X, Z) / 0.2); for (let i = 1; i < m; i++) if (!this.free(from.x + (X * i) / m, from.z + (Z * i) / m, r * 0.92)) return false; return true; };
+    // look as far along the path as a straight walk allows, never across a corner
+    let c = g; for (let i = 0, n = g; i < ahead && seen[n] >= 0; i++) { n = seen[n]; if (clear(n) || (i < 1 && Math.hypot(x0 + (g % W) * S - from.x, z0 + Math.floor(g / W) * S - from.z) < 0.2)) c = n; else break; } return out.set(x0 + (c % W) * S, 0, z0 + Math.floor(c / W) * S);
   }
   /** push a circle back onto the ground and out of props; returns true if something was hit */
   resolve(p: Vec3, r: number, soft = false) {

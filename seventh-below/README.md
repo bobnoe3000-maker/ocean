@@ -1,6 +1,6 @@
 # Seventh Below
 
-An isometric action RPG with optional autoplay. You wake dead on the seventh level of hell and climb to the first.
+An isometric action RPG with optional auto battle. You wake dead on the seventh level of hell and climb to the first.
 
 Vite, TypeScript and Three.js (WebGL 2). It is a static site: no server, functions or environment variables.
 
@@ -15,14 +15,14 @@ Vite, TypeScript and Three.js (WebGL 2). It is a static site: no server, functio
 | Move | Drag anywhere | WASD or arrows |
 | Skills | Four buttons | 1 to 4 |
 | Dodge, flask | Buttons, right | Space, Q |
-| Autoplay | Auto button | F |
+| Auto battle | Auto button | F |
 | Gear, menu | Top right | I, Esc |
 
-Moving by thumb always overrides autoplay, which resumes shortly after you let go.
+Auto battle fights and dodges whatever is near. It never travels: you walk to the next area, and arrows at the hero's feet show the way. Moving by thumb always overrides it.
 
 ## Code
 
-- `src/game.ts`: combat, enemy and guardian scripts, autoplay, loot drops, level flow. `TUNE` holds the difficulty curve.
+- `src/game.ts`: combat, enemy and guardian scripts, auto battle, loot drops, level flow. `TUNE` holds the difficulty curve.
 - `src/world.ts`, `biomes.ts`: platform generation, bridges, path search, and the look of each level.
 - `src/chars.ts`, `core.ts`, `fx.ts`, `view.ts`: rigs and animation layers, shaders and post, effects, camera.
 - `src/loot.ts`, `ui.ts`, `audio.ts`: items and saves, interface, synthesised sound.
