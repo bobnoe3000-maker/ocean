@@ -1,0 +1,22 @@
+{
+  "name": "seventh-below",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4179",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource/grenze": "^5.3.1",
+    "@fontsource/grenze-gotisch": "^5.3.1",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.180.0",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6"
+  }
+}
