@@ -58,12 +58,29 @@ export class World {
   chamberAt(p: Vec3) { let bi = 0, bd = 1e9; this.chambers.forEach((c, i) => { const d = Math.hypot(p.x - c.c.x, p.z - c.c.z); if (d < bd) { bd = d; bi = i; } }); return bi; }
   /** room for a body of radius r here? */
   private free(x: number, z: number, r: number) { if (this.walk(x, z) > -r * 0.62) return false; for (const c of this.chambers) if (Math.hypot(x - c.c.x, z - c.c.z) < c.r + 3) for (const k of c.col) if (Math.hypot(x - k.x, z - k.z) < k.r + r) return false; return true; }
+  private mains: { x0: number; z0: number; W: number; ok: Uint8Array; back: Int32Array }[] = [];
+  /** flood each platform from its middle: ground that is cut off by props is not ground */
+  private mapGround() {
+    const S = 0.25; this.mains = this.chambers.map((c) => {
+      const W = Math.ceil((c.r + 4) * 2 / S), x0 = c.c.x - (W * S) / 2, z0 = c.c.z - (W * S) / 2, ok = new Uint8Array(W * W), back = new Int32Array(W * W).fill(-1); const free = (i: number, j: number) => { const x = x0 + i * S, z = z0 + j * S; if (this.chamberSdf(c, x, z) > -0.27) return false; for (const k of c.col) if (Math.hypot(x - k.x, z - k.z) < k.r + 0.44) return false; return true; };
+      let best = -1, bd = 99; for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const d = Math.hypot(i - W / 2, j - W / 2); if (d < bd && d < 16 && free(i, j)) { bd = d; best = j * W + i; } } if (best < 0) return { x0, z0, W, ok, back };
+      const Q = [best]; ok[best] = 1; for (let h = 0; h < Q.length; h++) { const n = Q[h], i = n % W, j = (n - i) / W; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = i + a, v = j + b, m = v * W + u; if (u >= 0 && v >= 0 && u < W && v < W && !ok[m] && free(u, v)) { ok[m] = 1; back[m] = n; Q.push(m); } } } return { x0, z0, W, ok, back };
+    });
+  }
+  /** nearest connected ground within reach of p */
+  private ground2(x: number, z: number, reach: number, ci: number, out: Vec3) { const m = this.mains[ci]; if (!m) return 99; const S = 0.25, n = Math.ceil(reach / S), a = Math.round((x - m.x0) / S), b = Math.round((z - m.z0) / S); let bd = 99; for (let j = b - n; j <= b + n; j++) for (let i = a - n; i <= a + n; i++) { if (i < 0 || j < 0 || i >= m.W || j >= m.W || !m.ok[j * m.W + i]) continue; const X = m.x0 + i * S, Z = m.z0 + j * S, d = Math.hypot(X - x, Z - z); if (d < bd) { bd = d; out.set(X, 0, Z); } } return bd; }
+  private onBridge(x: number, z: number, pad = 0) { return this.lock < 0 && this.bridges.some((b) => b.open && b.k > 0.85 && this.bridgeSdf(b, x, z) < pad); }
+  /** if a body sits in a pocket cut off by props, the nearest real ground; otherwise null */
+  escape(p: Vec3, out = new V3()): Vec3 | null { if (this.onBridge(p.x, p.z)) return null; const c = this.chamberAt(p); if (this.ground2(p.x, p.z, 0.5, c, out) < 0.45) return null; return this.ground2(p.x, p.z, 3.5, c, out) < 90 ? out : null; }
   /** can a body of radius r walk straight from a to b? */
   clearLine(a: Vec3, b: Vec3, r = 0.42) { const X = b.x - a.x, Z = b.z - a.z, m = Math.ceil(Math.hypot(X, Z) / 0.25); for (let i = 1; i < m; i++) if (!this.free(a.x + (X * i) / m, a.z + (Z * i) / m, r)) return false; return true; }
   /** breadth-first search on a half-metre grid; returns where to head next, or null if there is no way */
-  route(from: Vec3, to: Vec3, r = 0.44, ahead = 3, out = new V3()): Vec3 | null {
-    const S = 0.5, pad = 9, x0 = Math.min(from.x, to.x) - pad, z0 = Math.min(from.z, to.z) - pad, W = Math.ceil((Math.abs(from.x - to.x) + pad * 2) / S), H = Math.ceil((Math.abs(from.z - to.z) + pad * 2) / S); const seen = new Int32Array(W * H).fill(-2); const cell = (p: Vec3) => { const i = Math.round((p.x - x0) / S), j = Math.round((p.z - z0) / S); let b = -1, bd = 99; for (let q = -3; q <= 3; q++) for (let k = -3; k <= 3; k++) { const a = i + k, c = j + q; if (a < 0 || c < 0 || a >= W || c >= H) continue; const d = Math.hypot(x0 + a * S - p.x, z0 + c * S - p.z); if (d < bd && this.free(x0 + a * S, z0 + c * S, r)) { bd = d; b = c * W + a; } } return b; };
-    const s = cell(to), g = cell(from); if (s < 0 || g < 0) return null; const Q = new Int32Array(W * H); let h = 0, t = 0; Q[t++] = s; seen[s] = -1; const D = [1, -1, W, -W, W + 1, W - 1, -W + 1, -W - 1];
+  route(from: Vec3, to: Vec3, r = 0.44, ahead = 3, out = new V3()): Vec3 | null { return this.search(from, to, r, ahead, out, 0.5) ?? this.search(from, to, r - 0.03, ahead * 2, out, 0.25) ?? this.inward(from, out); }
+  /** every bit of connected ground remembers its way back to the middle: a route that always exists */
+  private inward(p: Vec3, out: Vec3) { const c = this.chamberAt(p), m = this.mains[c]; if (this.ground2(p.x, p.z, 2, c, out) > 90) return null; const S = 0.25; let n = Math.round((out.z - m.z0) / S) * m.W + Math.round((out.x - m.x0) / S); if (Math.hypot(out.x - p.x, out.z - p.z) > 0.16) return out; for (let i = 0; i < 2 && m.back[n] >= 0; i++) n = m.back[n]; return out.set(m.x0 + (n % m.W) * S, 0, m.z0 + Math.floor(n / m.W) * S); }
+  private search(from: Vec3, to: Vec3, r: number, ahead: number, out: Vec3, S: number): Vec3 | null {
+    const pad = 9, x0 = Math.min(from.x, to.x) - pad, z0 = Math.min(from.z, to.z) - pad, W = Math.ceil((Math.abs(from.x - to.x) + pad * 2) / S), H = Math.ceil((Math.abs(from.z - to.z) + pad * 2) / S); const seen = new Int32Array(W * H).fill(-2); const open = (p: Vec3, x: number, z: number) => { for (const q of this.chambers) for (const k of q.col) { const X = x - p.x, Z = z - p.z, t = clamp(((k.x - p.x) * X + (k.z - p.z) * Z) / (X * X + Z * Z || 1)); if (t > 0.05 && Math.hypot(p.x + X * t - k.x, p.z + Z * t - k.z) < k.r + 0.3) return false; } return true; }; const cell = (p: Vec3, near = false) => { const i = Math.round((p.x - x0) / S), j = Math.round((p.z - z0) / S); const w = Math.round(1.5 / S); let b = -1, bd = 99; for (let q = -w; q <= w; q++) for (let k = -w; k <= w; k++) { const a = i + k, c = j + q; if (a < 0 || c < 0 || a >= W || c >= H) continue; const d = Math.hypot(x0 + a * S - p.x, z0 + c * S - p.z); if (d < bd && this.free(x0 + a * S, z0 + c * S, r) && (!near || (open(p, x0 + a * S, z0 + c * S) && (this.onBridge(x0 + a * S, z0 + c * S) || this.ground2(x0 + a * S, z0 + c * S, 0.4, this.chamberAt(tmpC.set(x0 + a * S, 0, z0 + c * S)), tmpC) < 0.3)))) { bd = d; b = c * W + a; } } return b; };
+    const s = cell(to), g0 = cell(from, true), g = g0 < 0 ? cell(from) : g0; if (s < 0 || g < 0) return null; const Q = new Int32Array(W * H); let h = 0, t = 0; Q[t++] = s; seen[s] = -1; const D = [1, -1, W, -W, W + 1, W - 1, -W + 1, -W - 1];
     while (h < t && seen[g] === -2) { const c = Q[h++], cx = c % W; for (const d of D) { const n = c + d; if (n < 0 || n >= W * H || Math.abs((n % W) - cx) > 1 || seen[n] !== -2) continue; seen[n] = this.free(x0 + (n % W) * S, z0 + Math.floor(n / W) * S, r) ? c : -3; if (seen[n] >= 0) Q[t++] = n; } }
     if (seen[g] < -1) return null; const clear = (n: number) => { const X = x0 + (n % W) * S - from.x, Z = z0 + Math.floor(n / W) * S - from.z, m = Math.ceil(Math.hypot(X, Z) / 0.2); for (let i = 1; i < m; i++) if (!this.free(from.x + (X * i) / m, from.z + (Z * i) / m, r * 0.92)) return false; return true; };
     // look as far along the path as a straight walk allows, never across a corner
@@ -91,7 +108,7 @@ export class World {
     // ground
     const u = { gC: { value: tex['g_' + b.tex + '_c'] }, gN: { value: tex['g_' + b.tex + '_n'] }, rC: { value: tex.g_rock_c }, rN: { value: tex.g_rock_n }, uTA: { value: new THREE.Color(b.tint).multiplyScalar(1.12) }, uTB: { value: new THREE.Color(b.rock).multiplyScalar(1.2) }, uGl: { value: new THREE.Color(b.glow) }, uGP: { value: new THREE.Vector4(b.texScale, b.glowK, b.rough, 0) } };
     this.ground = patch(new THREE.MeshStandardMaterial({ roughness: b.rough, metalness: b.metal, emissive: 0xffffff }), 'ground', u, groundFrag); this.disposables.push(this.ground);
-    this.placeProps(R);
+    this.placeProps(R); this.mapGround();
     for (const c of this.chambers) { const g = this.island(c); const m = new THREE.Mesh(g, this.ground); m.receiveShadow = true; this.group.add(m); this.disposables.push(g); }
     for (let i = 0; i < nCh - 1; i++) this.mkBridge(this.chambers[i], this.chambers[i + 1], R);
     // abyss
@@ -160,3 +177,5 @@ export class World {
 const WHITE = new THREE.Color(1, 1, 1);
 function mesh4(im: THREE.InstancedMesh, i: number, p: Vec3, q: THREE.Quaternion, s: Vec3) { im.setMatrixAt(i, m4.compose(p, q, s)); }
 function slab() { const g = new THREE.BoxGeometry(1, 0.34, 1, 3, 2, 3); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const ed = Math.max(Math.abs(x), Math.abs(z)) > 0.49 ? 1 : 0; if (y > 0.1 && ed) p.setY(i, y - 0.05); if (y < 0) { p.setX(i, x * (0.86 + 0.1 * noise2(x * 5, z * 5))); p.setZ(i, z * 0.86); p.setY(i, y - 0.12 * (1 - ed)); } } g.computeVertexNormals(); const e = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { e[i * 2] = -1.4; e[i * 2 + 1] = p.getY(i) > 0 ? 1 : 0.75; } g.setAttribute('aE', new THREE.BufferAttribute(e, 2)); return g; }
+
+const tmpC = new V3();
