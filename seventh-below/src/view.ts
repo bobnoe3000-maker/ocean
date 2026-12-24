@@ -22,7 +22,7 @@ export class View {
   }
   addShake(a: number) { this.trauma = Math.min(1, this.trauma + a); }
   update(dt: number, t: number, hero: Vec3, lead: Vec3) {
-    const portrait = this.cssH > this.cssW; const fit = portrait ? 28.5 : 20.5; this.dist = damp(this.dist, fit, 3, dt);
+    const portrait = this.cssH > this.cssW; const fit = portrait ? 28.5 : 20.5; this.dist = this.snap ? fit : damp(this.dist, fit, 3, dt);
     const k = this.snap ? 1 : 1 - Math.exp(-dt * 6); this.focus.lerp(tmp.copy(hero).add(lead), k); this.yaw = this.snap ? this.tYaw : damp(this.yaw, this.tYaw, 2.2, dt); this.pitch = this.snap ? this.tPitch : damp(this.pitch, this.tPitch, 2.2, dt); this.zoom = this.snap ? this.tZoom : damp(this.zoom, this.tZoom, 2.4, dt); this.lift = this.snap ? this.tLift : damp(this.lift, this.tLift, 2.2, dt); this.snap = false;
     const d = this.dist * this.zoom, cp = Math.cos(this.pitch); this.look.copy(this.focus); this.look.y += this.lift; if (this.side) { this.look.x += Math.cos(this.yaw) * this.side; this.look.z -= Math.sin(this.yaw) * this.side; } this.cam.position.set(this.look.x + Math.sin(this.yaw) * cp * d, this.look.y + Math.sin(this.pitch) * d, this.look.z + Math.cos(this.yaw) * cp * d);
     this.trauma = Math.max(0, this.trauma - dt * 1.7); const s = this.trauma * this.trauma * 0.55; this.kick.multiplyScalar(Math.exp(-dt * 11)); this.cam.position.x += Math.sin(t * 61) * s + this.kick.x; this.cam.position.y += Math.sin(t * 73 + 1) * s; this.cam.position.z += Math.sin(t * 67 + 2) * s + this.kick.z;

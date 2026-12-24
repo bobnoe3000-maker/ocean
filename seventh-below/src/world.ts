@@ -53,7 +53,7 @@ export class World {
   bridgeSdf(b: Bridge, x: number, z: number) { const px = x - b.a.x, pz = z - b.a.z, e = 1.5 / b.len, t = clamp((px * b.dir.x + pz * b.dir.z) / b.len, -e, 1 + e); return Math.hypot(px - b.dir.x * b.len * t, pz - b.dir.z * b.len * t) - BW; }
   /** negative inside walkable ground */
   /** while a fight is on, only that platform counts as ground */
-  lock = -1;
+  lock = -1; scenery: Collider[] = [];
   walk(x: number, z: number) { if (this.lock >= 0) return this.chamberSdf(this.chambers[this.lock], x, z); let d = 99; for (const c of this.chambers) { if (Math.hypot(x - c.c.x, z - c.c.z) < c.r + 8) d = Math.min(d, this.chamberSdf(c, x, z)); } for (const b of this.bridges) if (b.open && b.k > 0.85) d = Math.min(d, this.bridgeSdf(b, x, z)); return d; }
   chamberAt(p: Vec3) { let bi = 0, bd = 1e9; this.chambers.forEach((c, i) => { const d = Math.hypot(p.x - c.c.x, p.z - c.c.z); if (d < bd) { bd = d; bi = i; } }); return bi; }
   /** room for a body of radius r here? */
@@ -128,6 +128,7 @@ export class World {
     for (const f of this.floaters) { f.d.forEach((d, i) => { vv.copy(d.p); vv.y += Math.sin(t * d.v + d.r.x * 9) * 0.35; qq.setFromEuler(ee.set(d.r.x + Math.sin(t * d.v * 0.6) * 0.05, d.r.y + t * 0.02, d.r.z)); mesh4(f.o, i, vv, qq, ss.setScalar(d.s)); }); f.o.instanceMatrix.needsUpdate = true; }
   }
   private placeProps(R: () => number) {
+    this.scenery = [];
     const b = this.b, out: Record<string, { p: Vec3; y: number; s: number; sy?: number }[]> = {}; const put = (n: string, p: Vec3, y: number, s: number, sy?: number) => (out[n] ??= []).push({ p, y, s, sy });
     const RAD: Record<string, number> = { pillar: 0.55, pillarB: 0.7, statue: 0.6, ruinwall: 0.9, spire: 0.65, impaler: 0.55, ribcage: 1.2, crystal: 0.6, deadtree: 0.4, obelisk: 0.5, fleshpod: 0.6, skullpile: 0.65, tomb: 0.8, rubble: 0.0, candles: 0.0, rockA: 0.75, rockB: 0.6, goldpile: 0.8, chest: 0.45, brazier: 0.4, gate: 0 };
     const nCh = this.chambers.length;
@@ -142,7 +143,7 @@ export class World {
       for (let i = 0; i < 9; i++) { const a = R() * TAU; if (nearLane(a, 0.30)) continue; const p = edge(a, 0.1 + R() * 1.2); add(b.low[Math.floor(R() * b.low.length)], p, R() * TAU, 0.6 + R() * 0.55); }
       if (!c.boss && ci > 0 && R() < 0.7) { const a = R() * TAU, p = c.c.clone().add(new V3(Math.cos(a) * 2.2, 0, Math.sin(a) * 2.2)); add(b.tall[Math.floor(R() * b.tall.length)], p, R() * TAU, 0.85); }
       // hanging rock and spires in the abyss around the island
-      for (let i = 0; i < 5; i++) { const a = R() * TAU; if (nearLane(a, 0.45)) continue; const p = c.c.clone().add(new V3(Math.cos(a), 0, Math.sin(a)).multiplyScalar(c.r + 3.5 + R() * 6)); p.y = -3.5 - R() * 6; put(R() < 0.5 ? 'spire' : 'rockB', p, R() * TAU, 1.8 + R() * 2.4, 1.5 + R()); }
+      for (let i = 0; i < 5; i++) { const a = R() * TAU; if (nearLane(a, 0.45)) continue; const p = c.c.clone().add(new V3(Math.cos(a), 0, Math.sin(a)).multiplyScalar(c.r + 3.5 + R() * 6)); p.y = -3.5 - R() * 6; this.scenery.push({ x: p.x, z: p.z, r: 2.2 }); put(R() < 0.5 ? 'spire' : 'rockB', p, R() * TAU, 1.8 + R() * 2.4, 1.5 + R()); }
     });
     const g = this.portal; put('gate', new V3(g.x, 0, g.z), Math.atan2(-UP.x, -UP.z), 1.0); for (const s of [-1, 1]) this.chambers[nCh - 1].col.push({ x: g.x + RIGHT.x * s * 1.8, z: g.z + RIGHT.z * s * 1.8, r: 0.6 });
     const tint = new THREE.Color(b.stone);
