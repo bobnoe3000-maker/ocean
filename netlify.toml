@@ -13,14 +13,3 @@
   for = "/assets/build/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
-
-# models, textures and animations keep their names, so let the browser revalidate them
-[[headers]]
-  for = "/assets/*"
-  [headers.values]
-    Cache-Control = "public, max-age=0, must-revalidate"
-
-[[headers]]
-  for = "/*.glb"
-  [headers.values]
-    Content-Type = "model/gltf-binary"
