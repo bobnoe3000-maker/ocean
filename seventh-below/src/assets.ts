@@ -4,6 +4,8 @@ import { patch } from './core';
 
 const BASE = './assets/';
 const gl = new GLTFLoader(); const tl = new THREE.TextureLoader();
+// decode embedded textures through <img>, not fetch(blob:), which strict content policies block
+gl.register((parser) => { parser.textureLoader = new THREE.TextureLoader(parser.options.manager); return { name: 'img-textures' }; });
 export interface Clip { name: string; n: number; fps: number; loop: boolean; q: Int16Array; p: Float32Array; dur: number }
 export const clips: Record<string, Clip> = {};
 export let clipBones: string[] = [];
